@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Local secrets and Streamlit credentials
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# IDE and generated files
+.idea/
+.vscode/
+.agents/
+.codex/
+outputs/
+work/
+
+# Local model files must never be committed
+*.gguf
+*.safetensors
+models/
+
+# OS files
+.DS_Store
+Thumbs.db
