@@ -162,3 +162,5 @@ class AppState(BaseModel):
     story_outline: StoryOutline | None = None
     overview: StoryOverview | None = None
     consistency_report: ConsistencyReport | None = None
+    consistency_check_mode: Literal["ai", "structural"] | None = None
+    consistency_check_note: str = ""

@@ -58,6 +58,15 @@ class ExporterTests(unittest.TestCase):
         self.assertEqual(restored.story_setup.title, self.state.story_setup.title)
         self.assertEqual(len(restored.story_outline.major_events), 2)
 
+    def test_new_consistency_metadata_is_backward_compatible(self) -> None:
+        legacy_data = self.state.model_dump(
+            exclude={"consistency_check_mode", "consistency_check_note"}
+        )
+        restored = AppState.model_validate(legacy_data)
+
+        self.assertIsNone(restored.consistency_check_mode)
+        self.assertEqual(restored.consistency_check_note, "")
+
     def test_markdown_export_contains_planning_sections(self) -> None:
         exported = export_project_markdown(self.state)
 

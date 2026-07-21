@@ -25,7 +25,10 @@ from lingjing_writer.exporters import (  # noqa: E402
     export_project_markdown,
     safe_export_filename,
 )
-from lingjing_writer.mock_engine import build_story_overview  # noqa: E402
+from lingjing_writer.mock_engine import (  # noqa: E402
+    build_story_overview,
+    run_consistency_check as run_structural_consistency_check,
+)
 from lingjing_writer.ollama_engine import LocalAIError  # noqa: E402
 from lingjing_writer.models import (  # noqa: E402
     AppState,
@@ -33,6 +36,7 @@ from lingjing_writer.models import (  # noqa: E402
     PlotBeat,
     ProjectBrief,
     StoryEnding,
+
     StoryOutline,
     StorySetup,
 )
@@ -570,10 +574,25 @@ def _render_outline(state: AppState) -> None:
         st.rerun()
     if confirmed:
         overview = build_story_overview(state.story_setup, updated_outline)
-        with st.spinner("AI 正在检查角色、因果、规则与伏笔一致性..."):
-            report = run_consistency_check(
-                state.story_setup, updated_outline, state.generation_mode
-            )
+        check_mode = "structural"
+        check_note = ""
+        with st.spinner("正在检查角色、因果、规则与伏笔一致性，请不要关闭页面..."):
+            if state.generation_mode == "local_ai":
+                try:
+                    report = run_consistency_check(
+                        state.story_setup, updated_outline, state.generation_mode
+                    )
+                    check_mode = "ai"
+                except LocalAIError as error:
+                    # A review failure must not discard an otherwise complete story.
+                    report = run_structural_consistency_check(
+                        state.story_setup, updated_outline
+                    )
+                    check_note = f"本地 AI 审稿暂时失败，已自动改用结构规则检查：{error}"
+            else:
+                report = run_structural_consistency_check(
+                    state.story_setup, updated_outline
+                )
         _save_state(
             AppState(
                 phase="overview",
@@ -583,6 +602,8 @@ def _render_outline(state: AppState) -> None:
                 story_outline=updated_outline,
                 overview=overview,
                 consistency_report=report,
+                consistency_check_mode=check_mode,
+                consistency_check_note=check_note,
             )
         )
         st.rerun()
@@ -742,6 +763,12 @@ def _render_overview(state: AppState) -> None:
 
     with check_tab:
         report = state.consistency_report
+        if state.consistency_check_note:
+            st.warning(state.consistency_check_note)
+        elif state.consistency_check_mode == "ai":
+            st.caption("检查来源：本地 Qwen 剧情编辑")
+        else:
+            st.caption("检查来源：本地结构规则")
         metric_left, metric_right = st.columns(2)
         metric_left.metric("结构评分", f"{report.score}/100")
         metric_right.metric("检查状态", report.overall_status)
